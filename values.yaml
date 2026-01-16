@@ -1,0 +1,77 @@
+mysql:
+  image: mysql:8.0
+  pullPolicy: Always
+  resources:
+    limits:
+      cpu: 1
+      memory: 500Mi
+    requests:
+      cpu: 1
+      memory: 500Mi
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 60
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 60
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+   
+job:
+  volumes:
+    nfs: {}
+     # path: /var/backup
+     # server: x.x.x.x
+    hostPath:
+      path: /dbbackups
+      type: DirectoryOrCreate
+      
+cronjob:
+  enabled: true
+  schedule: "0 2 * * *"
+  volumes:
+    nfs: {}
+     # path: /var/backup
+     # server: x.x.x.x
+    hostPath:
+      path: /sheduled-dbbackups
+      type: DirectoryOrCreate
+    
+persistence: 
+ enabled: true 
+ storageClass: manual
+ accessModes: ReadWriteOnce 
+ size: 5Gi 
+ reclaimPolicy: Retain 
+ volumePath: /mnt/mysqldata 
+ volumeType: DirectoryOrCreate
+ 
+mysqlauth:
+ enabled: true
+ root_password: test1234
+ database: wordpress
+ username: admin
+ user_password: admin1234
+ 
+secrets:
+ enabled: true
+ namespace: default
+
+service:
+ enabled: true
+ portname: mysql
+ port: 80
+ externalPort: 3306
+ protocol: tcp
+ type: "NodePort"
+ loadbalancerIP: ""
+ nodeport: ""
+ 
+ 
+ 

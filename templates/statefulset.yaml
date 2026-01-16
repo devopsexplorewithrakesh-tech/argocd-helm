@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ template "fullname" . }}-sts
+  labels:
+    {{- include "mysql.statefulset.matchLabels" . | nindent 4 }}
+  annotations:
+  app.kubernetes.io/tool: "{{ .Release.Service }}"
+  app.kubernetes.io/k8sversion: "{{ .Capabilities.KubeVersion }}"
+  {{- include "mysql.namespace" . | nindent 2 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "mysql.podSelectorLabels" . | nindent 6 }}
+  serviceName: {{ template "fullname" . }}-svc
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        {{- include "mysql.podSelectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image | quote }}
+          imagePullPolicy: {{ .Values.mysql.pullPolicy }}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_root_password
+
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_database
+
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_username
+
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_user_password
+
+            - name: MYSQL_ROOT_HOST
+              value: "%"
+
+          ports:
+           - name: {{ .Values.service.portname }}
+             containerPort: {{ .Values.service.externalPort }}
+             protocol: {{ .Values.service.protocol | upper }}
+
+
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+              subPath: mysql
+         {{- if .Values.mysql.resources }}
+          resources: {{- toYaml .Values.mysql.resources | nindent 12 }}
+         {{- end }}
+
+          {{- if .Values.mysql.livenessProbe.enabled }}
+          readinessProbe: {{- omit .Values.mysql.readinessProbe "enabled" | toYaml | nindent 12 }}
+            exec:
+              command:
+              - bash
+              - "-c"
+              - |
+                mysql -u root -p$MYSQL_ROOT_PASSWORD -e "SELECT 1"
+          {{- end }}
+
+          {{- if .Values.mysql.livenessProbe.enabled }}
+          livenessProbe: {{- omit .Values.mysql.livenessProbe "enabled" | toYaml | nindent 12 }}
+            exec:
+              command:
+                - sh
+                - -c
+                - |
+                  mysqladmin -u root -p$MYSQL_ROOT_PASSWORD ping
+          {{- end }}
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: manual
+        resources:
+          requests:
+            storage: 5Gi

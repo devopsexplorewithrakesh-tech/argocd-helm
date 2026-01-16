@@ -1,0 +1,21 @@
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ template "fullname" . }}-pv
+  annotations:
+  app.kubernetes.io/tool: "{{ .Release.Service }}"
+  app.kubernetes.io/k8sversion: "{{ .Capabilities.KubeVersion }}"
+  labels: 
+  {{ include "mysql.persistentvolume.matchLabels" . | nindent 4 }}
+spec:
+  storageClassName: {{ .Values.persistence.storageClass }}
+  capacity:
+    storage: {{ .Values.persistence.size }}
+  accessModes:
+    - {{ .Values.persistence.accessModes }}
+  persistentVolumeReclaimPolicy: {{ .Values.persistence.reclaimPolicy }}
+  hostPath:
+    path: {{ .Values.persistence.volumePath }}
+    type: {{ .Values.persistence.volumeType }}
+{{- end }}

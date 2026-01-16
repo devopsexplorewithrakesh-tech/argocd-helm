@@ -1,0 +1,41 @@
+{{- if .Values.job.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ template "fullname" . }}-job
+spec:
+  template:
+    spec:
+      containers:
+        - name: mysqlbackup
+          image: {{ .Values.mysql.image | quote }}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_root_password
+          args:
+            - /bin/sh
+            - -c
+            - >
+              mysqldump -h{{ template "fullname" . }}-svc
+              -uroot -p$MYSQL_ROOT_PASSWORD
+              --all-databases
+              > /var/tmp/mysql_backup_$(date +%F_%H-%M).sql
+          volumeMounts:
+            - name: dbbackup
+              mountPath: /var/tmp
+
+      volumes:
+        - name: dbbackup
+          {{- if and .Values.job.volumes .Values.job.volumes.nfs.server }}
+          nfs:
+{{ toYaml .Values.job.volumes.nfs | nindent 12 }}
+          {{- else if and .Values.job.volumes .Values.job.volumes.hostPath }}
+          hostPath:
+{{ toYaml .Values.job.volumes.hostPath | nindent 12 }}
+          {{- end }}
+
+      restartPolicy: OnFailure
+{{- end }}

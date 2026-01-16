@@ -1,0 +1,29 @@
+{{- if .Values.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ template "fullname" . }}-svc
+  labels: 
+  {{- include "mysql.service.matchLabels" . | nindent 4 }}
+  annotations: {}
+  app.kubernetes.io/tool: "{{ .Release.Service }}"
+  app.kubernetes.io/k8sversion: "{{ .Capabilities.KubeVersion }}"
+  {{- include "mysql.namespace" . | nindent 2 }}
+spec:
+  selector:
+    app: mysql
+    environment: production
+  type: {{ .Values.service.type | default "ClusterIP" }}
+{{- if eq .Values.service.type "LoadBalancer" }}
+  loadBalancerIP: {{ .Values.service.loadbalancerIP }}
+{{- end }}
+  ports:
+    - name: {{ .Values.service.portname }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.externalPort }}
+      protocol: {{ .Values.service.protocol | upper }}
+
+{{- if eq .Values.service.type "NodePort" }}
+      nodePort: {{ .Values.service.nodePort }}
+{{- end }}
+{{- end }}

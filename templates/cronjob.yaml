@@ -1,0 +1,36 @@
+{{- if .Values.cronjob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ template "fullname" . }}-cj
+spec:
+  schedule: {{ .Values.cronjob.schedule }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: mysqlbackup
+            image: {{ .Values.mysql.image | quote }}
+            env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ template "fullname" . }}-secret
+                  key: mysql_root_password
+            args:
+            - /bin/sh
+            - -c
+            - mysqldump -h{{ template "fullname" . }}-svc -uroot -p$MYSQL_ROOT_PASSWORD --all-databases > /var/tmp/mysql_backup.$(date %F_%R).sql
+            volumeMounts:
+              - name: dbbackup
+                mountPath: /var/tmp
+          volumes:
+            - name: dbbackup
+              {{- if .Values.cronjob.volumes.nfs }} 
+              nfs: {{- toYaml .Values.cronjob.volumes.nfs | nindent 14 }} 
+              {{- else if .Values.cronjob.volumes.hostPath }} 
+              hostPath: {{- toYaml .Values.cronjob.volumes.hostPath | nindent 14 }}
+              {{- end }}
+          restartPolicy: OnFailure
+{{- end }}
